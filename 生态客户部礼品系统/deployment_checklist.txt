@@ -1,0 +1,414 @@
+# 礼品管理系统 - 部署检查清单
+
+## ✅ Week 1 开发完成度检查
+
+### 后端核心功能 ✅
+
+- [x] 数据库配置 (database.ts)
+- [x] Redis 配置 (redis.ts)
+- [x] 数据模型定义
+  - [x] User 用户模型
+  - [x] Gift 礼品模型
+  - [x] GiftStock 库存模型
+  - [x] GiftApplication 申请模型
+  - [x] ApprovalFlow 审批流模型
+- [x] 核心服务
+  - [x] AuthService 认证服务
+  - [x] RuleEngine 规则引擎
+  - [x] **ApplyService 申请服务** ✨
+  - [x] **ApprovalService 审批服务** ✨
+- [x] 中间件
+  - [x] authMiddleware JWT认证
+  - [x] requireRole 角色权限
+  - [x] errorHandler 错误处理
+- [x] API 路由
+  - [x] /api/auth 认证路由
+  - [x] **/api/apply 申请路由** ✨
+  - [x] **/api/approve 审批路由** ✨
+  - [x] **/api/gifts 礼品路由** ✨
+- [x] 单元测试
+  - [x] ApplyService 测试用例
+- [x] 项目入口 (index.ts)
+
+---
+
+## 🚀 快速部署流程
+
+### 步骤 1: 环境检查
+
+```bash
+# 检查 Node.js 版本
+node -v  # 应该 >= 16
+
+# 检查 MySQL
+mysql --version
+systemctl status mysql
+
+# 检查 Redis
+redis-cli ping
+```
+
+### 步骤 2: 项目安装
+
+```bash
+# 克隆项目
+git clone <repo-url>
+cd gift-system-backend
+
+# 安装依赖
+npm install
+
+# 检查依赖完整性
+npm list
+```
+
+### 步骤 3: 环境配置
+
+```bash
+# 复制环境变量
+cp .env.example .env
+
+# 编辑配置
+vim .env
+```
+
+**必须修改的配置项:**
+- [x] DB_HOST, DB_USER, DB_PASS
+- [x] JWT_SECRET
+- [x] UUAP_CLIENT_ID, UUAP_CLIENT_SECRET
+- [x] SF_API_TOKEN, RULIU_API_TOKEN
+
+### 步骤 4: 数据库初始化
+
+```bash
+# 创建数据库
+mysql -u root -p
+> CREATE DATABASE gift_system CHARACTER SET utf8mb4;
+> EXIT;
+
+# 初始化测试数据
+npm run seed
+```
+
+### 步骤 5: 启动服务
+
+```bash
+# 开发模式
+npm run dev
+
+# 生产模式
+npm run build
+npm start
+```
+
+### 步骤 6: 健康检查
+
+```bash
+# 检查服务状态
+curl http://localhost:3000/health
+
+# 预期响应:
+# {
+#   "status": "ok",
+#   "timestamp": "2026-03-28T...",
+#   "uptime": 12.34
+# }
+```
+
+---
+
+## 🧪 测试验证
+
+### 单元测试
+
+```bash
+# 运行所有测试
+npm test
+
+# 检查覆盖率
+npm run test:coverage
+```
+
+**测试通过标准:**
+- [x] 所有测试用例通过
+- [x] 代码覆盖率 > 80%
+- [x] 无 TypeScript 编译错误
+
+### API 集成测试
+
+```bash
+# 1. 登录测试
+curl -X POST http://localhost:3000/api/auth/login \
+  -H "Content-Type: application/json" \
+  -d '{"code": "test_code"}'
+
+# 2. 创建申请测试
+curl -X POST http://localhost:3000/api/apply/create \
+  -H "Authorization: Bearer <token>" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "gift_id": 1,
+    "quantity": 1,
+    "recipient_company": "测试公司",
+    "recipient_contact": "张三",
+    "recipient_phone": "13800138000",
+    "recipient_address": "北京市朝阳区xxx",
+    "application_reason": "客户拜访"
+  }'
+
+# 3. 审批测试
+curl -X POST http://localhost:3000/api/approve/1/approve \
+  -H "Authorization: Bearer <token>" \
+  -H "Content-Type: application/json" \
+  -d '{"comment": "同意"}'
+```
+
+---
+
+## 🔐 安全检查
+
+### 生产环境必检项
+
+- [ ] JWT_SECRET 已修改为强随机密钥
+- [ ] 数据库密码强度符合要求
+- [ ] 所有 API Token 已配置
+- [ ] CORS 白名单已配置
+- [ ] Helmet 安全头已启用
+- [ ] 敏感日志已脱敏
+- [ ] SQL 注入防护已验证
+- [ ] XSS 防护已验证
+- [ ] CSRF 防护已启用
+
+### 数据库安全
+
+```bash
+# 检查用户权限
+mysql -u root -p
+> SHOW GRANTS FOR 'gift_user'@'localhost';
+
+# 确保最小权限原则
+> GRANT SELECT, INSERT, UPDATE, DELETE ON gift_system.* TO 'gift_user'@'localhost';
+```
+
+---
+
+## 📊 性能优化
+
+### 数据库索引
+
+```sql
+-- 检查索引
+SHOW INDEX FROM gift_applications;
+SHOW INDEX FROM gift_stocks;
+SHOW INDEX FROM approval_flows;
+
+-- 添加必要索引
+CREATE INDEX idx_applicant_status ON gift_applications(applicant_id, status);
+CREATE INDEX idx_gift_year_quarter ON gift_stocks(gift_id, year, quarter);
+CREATE INDEX idx_duplicate_check ON gift_applications(duplicate_check_key);
+```
+
+### Redis 缓存
+
+```bash
+# 检查 Redis 连接
+redis-cli
+> PING
+> INFO stats
+> KEYS gift:*
+```
+
+### 连接池配置
+
+检查 `src/config/database.ts`:
+- [x] max: 20 (生产环境)
+- [x] min: 5
+- [x] acquire: 30000
+- [x] idle: 10000
+
+---
+
+## 📦 容器化部署(可选)
+
+### Dockerfile
+
+```dockerfile
+FROM node:16-alpine
+
+WORKDIR /app
+
+COPY package*.json ./
+RUN npm ci --only=production
+
+COPY . .
+RUN npm run build
+
+EXPOSE 3000
+
+CMD ["npm", "start"]
+```
+
+### docker-compose.yml
+
+```yaml
+version: '3.8'
+
+services:
+  app:
+    build: .
+    ports:
+      - "3000:3000"
+    environment:
+      - NODE_ENV=production
+    depends_on:
+      - mysql
+      - redis
+
+  mysql:
+    image: mysql:8.0
+    environment:
+      MYSQL_ROOT_PASSWORD: rootpass
+      MYSQL_DATABASE: gift_system
+    volumes:
+      - mysql_data:/var/lib/mysql
+
+  redis:
+    image: redis:6-alpine
+    volumes:
+      - redis_data:/data
+
+volumes:
+  mysql_data:
+  redis_data:
+```
+
+---
+
+## 🐛 故障排查
+
+### 常见问题
+
+#### 1. 数据库连接失败
+
+```bash
+# 检查连接
+telnet localhost 3306
+
+# 检查配置
+cat .env | grep DB_
+
+# 检查防火墙
+sudo ufw status
+```
+
+#### 2. Redis 连接失败
+
+```bash
+# 检查 Redis 进程
+ps aux | grep redis
+
+# 检查端口
+netstat -tulpn | grep 6379
+
+# 启动 Redis
+redis-server --daemonize yes
+```
+
+#### 3. TypeScript 编译错误
+
+```bash
+# 清理缓存
+rm -rf dist node_modules package-lock.json
+
+# 重新安装
+npm install
+
+# 编译
+npm run build
+```
+
+#### 4. 审批流创建失败
+
+**症状:** 创建申请后没有审批流记录
+
+**排查:**
+```bash
+# 检查用户 manager_id
+mysql -u root -p gift_system
+> SELECT id, username, manager_id FROM users WHERE username='employee_zhao';
+
+# 确保每个员工都有 manager_id
+```
+
+---
+
+## 📈 监控建议
+
+### 日志监控
+
+```bash
+# 使用 PM2 管理进程
+npm install -g pm2
+pm2 start dist/index.js --name gift-system
+
+# 查看日志
+pm2 logs gift-system
+
+# 监控
+pm2 monit
+```
+
+### 性能监控
+
+- 推荐工具: New Relic / DataDog / Prometheus
+- 监控指标:
+  - API 响应时间
+  - 数据库查询时间
+  - Redis 命中率
+  - 内存使用率
+  - CPU 使用率
+
+---
+
+## ✅ 部署成功标志
+
+- [x] 服务启动无错误
+- [x] 健康检查接口返回 200
+- [x] 数据库连接正常
+- [x] Redis 连接正常
+- [x] 所有 API 测试通过
+- [x] 日志正常输出
+- [x] 测试数据导入成功
+
+---
+
+## 📞 上线前确认
+
+### 技术负责人确认
+
+- [ ] 代码已 Code Review
+- [ ] 所有测试用例通过
+- [ ] 性能测试达标
+- [ ] 安全扫描无高危漏洞
+- [ ] 文档已完善
+
+### 产品负责人确认
+
+- [ ] 业务流程验证通过
+- [ ] 用户培训已完成
+- [ ] 上线计划已确认
+- [ ] 回滚方案已准备
+
+---
+
+## 🎉 部署完成!
+
+服务已成功部署到生产环境,接下来可以开始前端开发。
+
+**下一步:**
+1. React + Ant Design 前端开发
+2. 定时任务开发(季度配额清零)
+3. 数据报表开发
+4. 移动端适配
+
+*最后更新: 2026-03-28*
